@@ -1,5 +1,5 @@
 // Automatically built — do not edit directly. Edit src/ and run pnpm build.
-//#region \0rolldown/runtime.js
+// \0rolldown/runtime.js
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -7,12 +7,14 @@ var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __copyProps = (to, from, except, desc) => {
-	if (from && typeof from === "object" || typeof from === "function") for (var keys = __getOwnPropNames(from), i = 0, n = keys.length, key; i < n; i++) {
-		key = keys[i];
-		if (!__hasOwnProp.call(to, key) && key !== except) __defProp(to, key, {
-			get: ((k) => from[k]).bind(null, key),
-			enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable
-		});
+	if (from && typeof from === "object" || typeof from === "function") {
+		for (let key of __getOwnPropNames(from)) if (!__hasOwnProp.call(to, key) && key !== except) {
+			desc = __getOwnPropDesc(from, key);
+			__defProp(to, key, {
+				get: desc && desc.get && !desc.configurable ? desc.get : () => from[key],
+				enumerable: !desc || desc.enumerable
+			});
+		}
 	}
 	return to;
 };
@@ -20,16 +22,15 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 	value: mod,
 	enumerable: true
 }) : target, mod));
-//#endregion
 let node_fs = require("node:fs");
-node_fs = __toESM(node_fs);
 let node_path = require("node:path");
-node_path = __toESM(node_path);
 let logger = require("logger");
-logger = __toESM(logger);
 let node_helper = require("node_helper");
+node_fs = __toESM(node_fs);
+node_path = __toESM(node_path);
+logger = __toESM(logger);
 node_helper = __toESM(node_helper);
-//#region src/constants/socket-notifications.ts
+// src/constants/socket-notifications.ts
 var SocketNotifications = {
 	CONFIG_REQUEST: "CONFIG_REQUEST",
 	CHORE_TOGGLE: "CHORE_TOGGLE",
@@ -37,8 +38,7 @@ var SocketNotifications = {
 	CHORE_DATA: "CHORE_DATA",
 	CHORE_UPDATE_RESULT: "CHORE_UPDATE_RESULT"
 };
-//#endregion
-//#region src/types/chore-types.ts
+// src/types/chore-types.ts
 var SkipDayVisibility = /* @__PURE__ */ function(SkipDayVisibility) {
 	SkipDayVisibility["HIDE"] = "hide";
 	SkipDayVisibility["SHOW_IF_OVERDUE"] = "show-if-overdue";
@@ -91,8 +91,7 @@ var ChoreType = /* @__PURE__ */ function(ChoreType) {
 	ChoreType["ROTATING"] = "rotating";
 	return ChoreType;
 }({});
-//#endregion
-//#region src/utils/date.ts
+// src/utils/date.ts
 /**
 * Gets the local date string in YYYY-MM-DD format
 * Uses Intl.DateTimeFormat for proper timezone and DST handling
@@ -152,8 +151,7 @@ var getLocalTimeString = (date = /* @__PURE__ */ new Date()) => {
 var getLocalDayName = (date = /* @__PURE__ */ new Date()) => {
 	return new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(date).toLowerCase();
 };
-//#endregion
-//#region src/utils/uuid.ts
+// src/utils/uuid.ts
 /**
 * UUID v4 generation utilities
 * Implements RFC 4122 UUID version 4
@@ -185,8 +183,7 @@ function generateUUID() {
 function isValidUUID(uuid) {
 	return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid);
 }
-//#endregion
-//#region src/backend/data-upgrade.ts
+// src/backend/data-upgrade.ts
 /**
 * Data migration helper for loading older versions of data.json.
 *
@@ -228,8 +225,7 @@ var upgradeChore = (chore) => {
 	if (choreObj.notCaughtUpDisplay === void 0) choreObj.notCaughtUpDisplay = NotCaughtUpDisplay.OVERDUE;
 	return choreObj;
 };
-//#endregion
-//#region src/backend/request-body.ts
+// src/backend/request-body.ts
 /** Error thrown by `getRequestBody` for malformed/oversized bodies, carrying the HTTP status to respond with. */
 var RequestBodyError = class extends Error {
 	statusCode;
@@ -307,8 +303,7 @@ function getRequestBody(req) {
 	});
 	return req._bodyPromise;
 }
-//#endregion
-//#region src/backend/validator.ts
+// src/backend/validator.ts
 var validatePerson = (person) => {
 	if (!person || typeof person !== "object") return {
 		valid: false,
@@ -590,8 +585,7 @@ var validateDailyCompletion = (completion, chores) => {
 	};
 	return { valid: true };
 };
-//#endregion
-//#region src/backend/admin-routes.ts
+// src/backend/admin-routes.ts
 var apiErr = (message) => ({ error: message });
 /**
 * Send the appropriate error response for a caught handler error. `RequestBodyError` (thrown by
@@ -1379,5 +1373,4 @@ var node_helper_default = node_helper.create({
 		logger.info("Admin routes configured for MMM-FamilyChores");
 	}
 });
-//#endregion
 module.exports = node_helper_default;

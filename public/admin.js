@@ -1,7 +1,7 @@
 // ⚠️  STOP — This file is auto-generated and will be overwritten!
 // Edit src/admin/*.tsx files and run: pnpm build
 (function() {
-	//#region node_modules/.pnpm/solid-js@1.9.15/node_modules/solid-js/dist/solid.js
+	// node_modules/.pnpm/solid-js@1.9.21/node_modules/solid-js/dist/solid.js
 	var sharedConfig = {
 		context: void 0,
 		registry: void 0,
@@ -57,7 +57,7 @@
 			cleanups: null,
 			context: current ? current.context : null,
 			owner: current
-		}, updateFn = unowned ? fn : () => fn(() => untrack(() => cleanNode(root)));
+		}, updateFn = unowned ? fn : () => fn(createDisposer(root));
 		Owner = root;
 		Listener = null;
 		try {
@@ -66,6 +66,9 @@
 			Listener = listener;
 			Owner = owner;
 		}
+	}
+	function createDisposer(root) {
+		return () => untrack(() => cleanNode(root));
 	}
 	function createSignal(value, options) {
 		options = options ? Object.assign({}, signalOptions, options) : signalOptions;
@@ -185,6 +188,14 @@
 		return memo;
 	}
 	var SuspenseContext;
+	function repairObserverSlots(source) {
+		source.observerSlots = source.observers.map((observer, slot) => {
+			const sources = observer.sources;
+			if (!sources) return -1;
+			for (let i = sources.length - 1; i >= 0; i--) if (sources[i] === source && observer.sourceSlots && observer.sourceSlots[i] === slot) return i;
+			return sources.lastIndexOf(source);
+		});
+	}
 	function readSignal() {
 		const runningTransition = Transition && Transition.running;
 		if (this.sources && (runningTransition ? this.tState : this.state)) {
@@ -201,16 +212,21 @@
 			if (!observers || observers[observers.length - 1] !== Listener) {
 				const sSlot = observers ? observers.length : 0;
 				if (!Listener.sources) {
-					Listener.sources = [this];
-					Listener.sourceSlots = [sSlot];
+					const sources = [this];
+					const sourceSlots = [sSlot];
+					Listener.sources = sources;
+					Listener.sourceSlots = sourceSlots;
 				} else {
 					Listener.sources.push(this);
 					Listener.sourceSlots.push(sSlot);
 				}
 				if (!observers) {
-					this.observers = [Listener];
-					this.observerSlots = [Listener.sources.length - 1];
+					const newObservers = [Listener];
+					const newObserverSlots = [Listener.sources.length - 1];
+					this.observers = newObservers;
+					this.observerSlots = newObserverSlots;
 				} else {
+					if (!this.observerSlots || this.observerSlots.length !== observers.length) repairObserverSlots(this);
 					observers.push(Listener);
 					this.observerSlots.push(Listener.sources.length - 1);
 				}
@@ -253,7 +269,7 @@
 	}
 	function updateComputation(node) {
 		if (!node.fn) return;
-		cleanNode(node);
+		cleanNode(node, true);
 		const time = ExecCount;
 		runComputation(node, Transition && Transition.running && Transition.sources.has(node) ? node.tValue : node.value, time);
 		if (Transition && !Transition.running && Transition.sources.has(node)) queueMicrotask(() => {
@@ -275,11 +291,11 @@
 			if (node.pure) {
 				if (Transition && Transition.running) {
 					node.tState = STALE;
-					node.tOwned && node.tOwned.forEach(cleanNode);
+					node.tOwned && node.tOwned.forEach((n) => cleanNode(n));
 					node.tOwned = void 0;
 				} else {
 					node.state = STALE;
-					node.owned && node.owned.forEach(cleanNode);
+					node.owned && node.owned.forEach((n) => cleanNode(n));
 					node.owned = null;
 				}
 			}
@@ -506,11 +522,18 @@
 			}
 		}
 	}
-	function cleanNode(node) {
+	function releaseTransitionSource(node) {
+		if (Transition && Transition.sources.has(node)) {
+			Transition.sources.delete(node);
+			delete node.tValue;
+		}
+	}
+	function cleanNode(node, recompute) {
 		let i;
 		if (node.sources) while (node.sources.length) {
 			const source = node.sources.pop(), index = node.sourceSlots.pop(), obs = source.observers;
 			if (obs && obs.length) {
+				if (!source.observerSlots || source.observerSlots.length !== obs.length) repairObserverSlots(source);
 				const n = obs.pop(), s = source.observerSlots.pop();
 				if (index < obs.length) {
 					n.sourceSlots[s] = index;
@@ -518,6 +541,7 @@
 					source.observerSlots[index] = s;
 				}
 			}
+			if (!recompute && (!obs || !obs.length) && Transition) releaseTransitionSource(source);
 		}
 		if (node.tOwned) {
 			for (i = node.tOwned.length - 1; i >= 0; i--) cleanNode(node.tOwned[i]);
@@ -528,6 +552,7 @@
 			for (i = node.owned.length - 1; i >= 0; i--) cleanNode(node.owned[i]);
 			node.owned = null;
 		}
+		if (!recompute) releaseTransitionSource(node);
 		if (node.cleanups) {
 			for (i = node.cleanups.length - 1; i >= 0; i--) node.cleanups[i]();
 			node.cleanups = null;
@@ -539,6 +564,7 @@
 		if (!top) {
 			node.tState = 0;
 			Transition.disposed.add(node);
+			releaseTransitionSource(node);
 		}
 		if (node.owned) for (let i = 0; i < node.owned.length; i++) reset(node.owned[i]);
 	}
@@ -845,8 +871,7 @@
 	function Match(props) {
 		return props;
 	}
-	//#endregion
-	//#region node_modules/.pnpm/solid-js@1.9.15/node_modules/solid-js/web/dist/web.js
+	// node_modules/.pnpm/solid-js@1.9.21/node_modules/solid-js/web/dist/web.js
 	var memo = (fn) => createMemo(() => fn());
 	function reconcileArrays(parentNode, a, b) {
 		let bLength = b.length, aEnd = a.length, bEnd = bLength, aStart = 0, bStart = 0, after = a[aEnd - 1].nextSibling, map = null;
@@ -900,18 +925,19 @@
 		let disposer;
 		createRoot((dispose) => {
 			disposer = dispose;
-			element === document ? code() : insert(element, code(), element.firstChild ? null : void 0, init);
+			element === document ? code() : insert(element, code(), !init && element.firstChild ? null : void 0, init);
 		}, options.owner);
 		return () => {
 			disposer();
 			element.textContent = "";
 		};
 	}
+	var policy;
 	function template(html, isImportNode, isSVG, isMathML) {
 		let node;
 		const create = () => {
 			const t = isMathML ? document.createElementNS("http://www.w3.org/1998/Math/MathML", "template") : document.createElement("template");
-			t.innerHTML = html;
+			t.innerHTML = policy ? policy.createHTML(html) : html;
 			return isSVG ? t.content.firstChild.firstChild : isMathML ? t.firstChild : t.content.firstChild;
 		};
 		const fn = isImportNode ? () => untrack(() => document.importNode(node || (node = create()), true)) : () => (node || (node = create())).cloneNode(true);
@@ -1031,21 +1057,25 @@
 			}
 		});
 		if (sharedConfig.registry && !sharedConfig.done) sharedConfig.done = _$HY.done = true;
-		if (e.composedPath) {
-			const path = e.composedPath();
-			retarget(path[0]);
-			for (let i = 0; i < path.length - 2; i++) {
-				node = path[i];
-				if (!handleNode()) break;
-				if (node._$host) {
-					node = node._$host;
-					walkUpTree();
-					break;
+		try {
+			if (e.composedPath) {
+				const path = e.composedPath();
+				retarget(path[0]);
+				for (let i = 0; i < path.length - 2; i++) {
+					node = path[i];
+					if (!handleNode()) break;
+					if (node._$host) {
+						node = node._$host;
+						walkUpTree();
+						break;
+					}
+					if (node.parentNode === oriCurrentTarget) break;
 				}
-				if (node.parentNode === oriCurrentTarget) break;
-			}
-		} else walkUpTree();
-		retarget(oriTarget);
+			} else walkUpTree();
+			retarget(oriTarget);
+		} finally {
+			e = node = null;
+		}
 	}
 	function insertExpression(parent, value, current, marker, unwrapArray) {
 		const hydrating = isHydrating(parent);
@@ -1166,8 +1196,7 @@
 		} else parent.insertBefore(node, marker);
 		return [node];
 	}
-	//#endregion
-	//#region node_modules/.pnpm/solid-js@1.9.15/node_modules/solid-js/store/dist/store.js
+	// node_modules/.pnpm/solid-js@1.9.21/node_modules/solid-js/store/dist/store.js
 	var $RAW = Symbol("store-raw");
 	var $NODE = Symbol("store-node");
 	var $HAS = Symbol("store-has");
@@ -1365,13 +1394,12 @@
 	function createStore(...[store, options]) {
 		const unwrappedStore = unwrap(store || {});
 		const isArray = Array.isArray(unwrappedStore);
-		const wrappedStore = wrap$1(unwrappedStore);
 		function setStore(...args) {
 			batch(() => {
 				isArray && args.length === 1 ? updateArray(unwrappedStore, args[0]) : updatePath(unwrappedStore, args);
 			});
 		}
-		return [wrappedStore, setStore];
+		return [wrap$1(unwrappedStore), setStore];
 	}
 	var $ROOT = Symbol("store-root");
 	function isUnsafeKey(property) {
@@ -1398,7 +1426,7 @@
 						setProperty(previous, j, temp[j]);
 						applyState(target[j], previous, j, merge, key);
 					}
-					if (previous.length > target.length) setProperty(previous, "length", target.length);
+					if (previous.length !== target.length) setProperty(previous, "length", target.length);
 					return;
 				}
 				newIndicesNext = new Array(newEnd + 1);
@@ -1424,7 +1452,7 @@
 					applyState(target[j], previous, j, merge, key);
 				} else setProperty(previous, j, target[j]);
 			} else for (let i = 0, len = target.length; i < len; i++) applyState(target[i], previous, i, merge, key);
-			if (previous.length > target.length) setProperty(previous, "length", target.length);
+			if (previous.length !== target.length) setProperty(previous, "length", target.length);
 			return;
 		}
 		const targetKeys = Object.keys(target);
@@ -1443,8 +1471,7 @@
 			return res === void 0 ? state : res;
 		};
 	}
-	//#endregion
-	//#region src/types/chore-types.ts
+	// src/types/chore-types.ts
 	var SkipDayVisibility = /* @__PURE__ */ function(SkipDayVisibility) {
 		SkipDayVisibility["HIDE"] = "hide";
 		SkipDayVisibility["SHOW_IF_OVERDUE"] = "show-if-overdue";
@@ -1497,8 +1524,7 @@
 		ChoreType["ROTATING"] = "rotating";
 		return ChoreType;
 	}({});
-	//#endregion
-	//#region src/utils/browser.ts
+	// src/utils/browser.ts
 	/**
 	* Client-Side Only Utilities
 	*
@@ -1541,8 +1567,7 @@
 		const ampm = hour < 12 ? "AM" : "PM";
 		return `${hour % 12 === 0 ? 12 : hour % 12}:${minuteStr} ${ampm}`;
 	};
-	//#endregion
-	//#region src/admin/admin-context.tsx
+	// src/admin/admin-context.tsx
 	/**
 	* Admin context for sharing data and state across admin panel components
 	*/
@@ -1556,8 +1581,7 @@
 		if (!context) throw new Error("useAdminContext must be used within an AdminContext.Provider");
 		return context;
 	};
-	//#endregion
-	//#region src/utils/validation.ts
+	// src/utils/validation.ts
 	/**
 	* Validates that an ID contains only safe characters (a-z, 0-9, hyphen)
 	* This is a simplified UUID-like validation to prevent injection attacks
@@ -1578,8 +1602,7 @@
 	var validateId = (id) => {
 		if (!isValidId(id)) throw new Error(`Invalid ID: ${id}. ID must contain only lowercase letters, numbers, and hyphens.`);
 	};
-	//#endregion
-	//#region src/api/client.ts
+	// src/api/client.ts
 	var API_BASE_URL = "/MMM-FamilyChores";
 	var handleResponse = async (response) => {
 		if (!response.ok) {
@@ -1589,8 +1612,7 @@
 		}
 		return response.json();
 	};
-	//#endregion
-	//#region src/api/chores.ts
+	// src/api/chores.ts
 	var createChore = async (data) => {
 		return handleResponse(await fetch(`${API_BASE_URL}/chores`, {
 			method: "POST",
@@ -1637,8 +1659,7 @@
 			body: JSON.stringify(data)
 		}));
 	};
-	//#endregion
-	//#region src/api/people.ts
+	// src/api/people.ts
 	var createPerson = async (data) => {
 		return handleResponse(await fetch(`${API_BASE_URL}/people`, {
 			method: "POST",
@@ -1659,8 +1680,7 @@
 		const query = pin ? `?pin=${encodeURIComponent(pin)}` : "";
 		await handleResponse(await fetch(`${API_BASE_URL}/people/${id}${query}`, { method: "DELETE" }));
 	};
-	//#endregion
-	//#region src/api/settings.ts
+	// src/api/settings.ts
 	/**
 	* Update global settings
 	*/
@@ -1684,8 +1704,7 @@
 		}
 		return response.blob();
 	};
-	//#endregion
-	//#region src/admin/button.tsx
+	// src/admin/button.tsx
 	var _tmpl$$24 = /*#__PURE__*/ template(`<button class="cursor-pointer rounded-lg border-none px-5 py-2.5 text-sm font-medium transition-all hover:-translate-y-0.5 hover:shadow-md">`);
 	var Button = (props) => {
 		return (() => {
@@ -1720,8 +1739,7 @@
 		})();
 	};
 	delegateEvents(["click"]);
-	//#endregion
-	//#region src/admin/tooltip.tsx
+	// src/admin/tooltip.tsx
 	var _tmpl$$23 = /*#__PURE__*/ template(`<span>`);
 	var Tooltip = (rawProps) => {
 		const props = mergeProps({
@@ -1762,8 +1780,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/admin/help-icon.tsx
+	// src/admin/help-icon.tsx
 	/**
 	* A small circular question-mark icon with a tooltip.
 	* Use next to labels or controls that need extra explanation.
@@ -1789,8 +1806,7 @@
 		},
 		children: "?"
 	});
-	//#endregion
-	//#region src/admin/pin-field.tsx
+	// src/admin/pin-field.tsx
 	var _tmpl$$22 = /*#__PURE__*/ template(`<label class="mt-3 flex cursor-pointer items-center gap-2"><input type=checkbox class="size-4.5 cursor-pointer">Remember PIN for 10 minutes`);
 	var _tmpl$2$18 = /*#__PURE__*/ template(`<button type=button class="cursor-help text-sm text-indigo-600 underline">Forgot PIN?`);
 	var _tmpl$3$15 = /*#__PURE__*/ template(`<div class="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4"><label for=adminPin class="mb-2 block font-medium text-amber-900">Admin PIN <span class=text-amber-700>*</span></label><div class="flex gap-2"><input id=adminPin placeholder="Enter admin PIN"required class="flex-1 rounded-lg border border-amber-300 p-2.5 text-base transition-colors focus:border-amber-600 focus:outline-none"><button type=button class="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-amber-800 transition-colors hover:bg-amber-100"></button></div><small class="mt-1 block text-sm text-amber-700">PIN is required to make changes</small><div class=mt-1>`);
@@ -1843,8 +1859,7 @@
 		})();
 	};
 	delegateEvents(["input", "click"]);
-	//#endregion
-	//#region src/admin/advance-rotations-modal.tsx
+	// src/admin/advance-rotations-modal.tsx
 	var _tmpl$$21 = /*#__PURE__*/ template(`<div class="mb-5 overflow-hidden rounded-lg border border-slate-200"data-testid=rotation-preview-list><div class="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase"><span>Chore</span><span></span><span>Next Up`);
 	var _tmpl$2$17 = /*#__PURE__*/ template(`<div class="fixed inset-0 z-1000 flex items-center justify-center bg-black/50"><div class="max-h-[90vh] w-[90%] max-w-140 scale-95 overflow-y-auto rounded-xl bg-white p-8 shadow-2xl transition-transform duration-200"data-testid=advance-rotations-modal><div class="mb-2 flex items-center justify-between"><h3 class="text-2xl text-indigo-600">Advance All Rotations</h3><button type=button class="ml-4 cursor-pointer text-2xl leading-none text-slate-400 hover:text-slate-600"aria-label=Close>×</button></div><p class="mb-5 text-sm text-slate-500">Each rotating chore will move to the next person in its rotation. Completion state will be cleared.</p><div class="mt-6 flex justify-end gap-2.5">`);
 	var _tmpl$3$14 = /*#__PURE__*/ template(`<p class="my-4 text-slate-500 italic"data-testid=no-chores-message>No rotating chores with 2+ people to advance.`);
@@ -1947,8 +1962,7 @@
 		})();
 	};
 	delegateEvents(["click"]);
-	//#endregion
-	//#region src/admin/backup-actions.ts
+	// src/admin/backup-actions.ts
 	/**
 	* Triggers a browser download of the family chores backup JSON.
 	*
@@ -1968,8 +1982,7 @@
 		window.URL.revokeObjectURL(url);
 		document.body.removeChild(a);
 	}
-	//#endregion
-	//#region src/admin/info-box.tsx
+	// src/admin/info-box.tsx
 	var _tmpl$$20 = /*#__PURE__*/ template(`<span class="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-slate-200 text-xs font-bold text-slate-600">i`);
 	var _tmpl$2$16 = /*#__PURE__*/ template(`<div><div>`);
 	/**
@@ -1989,8 +2002,7 @@
 		createRenderEffect(() => className(_el$, `flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600 ${props.class || ""}`));
 		return _el$;
 	})();
-	//#endregion
-	//#region src/admin/schedule-days-selector.tsx
+	// src/admin/schedule-days-selector.tsx
 	var _tmpl$$19 = /*#__PURE__*/ template(`<div class=mb-5 data-testid=schedule-days-selector><div class="mb-3 flex flex-wrap items-center justify-between gap-2"><div class="font-medium text-slate-900">Schedule</div><div class="inline-flex rounded-lg bg-slate-100 p-1 text-sm"role=tablist aria-label="Schedule selection mode"><button type=button role=tab class="rounded-md px-3 py-1 font-medium transition-colors">Every day except</button><button type=button role=tab class="rounded-md px-3 py-1 font-medium transition-colors">Only on selected days</button></div></div><div class="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3"data-testid=skip-days-checkbox-list><div class="mb-1 text-sm font-medium text-slate-700"></div></div><p class="mt-2 text-sm text-slate-600"data-testid=schedule-summary>`);
 	var _tmpl$2$15 = /*#__PURE__*/ template(`<label class="flex cursor-pointer items-center gap-2 font-normal"><input type=checkbox class="size-4.5 cursor-pointer">`);
 	var DAYS$1 = Object.values(DayOfWeek);
@@ -2066,8 +2078,7 @@
 		})();
 	};
 	delegateEvents(["click", "input"]);
-	//#endregion
-	//#region src/admin/time-select.tsx
+	// src/admin/time-select.tsx
 	var _tmpl$$18 = /*#__PURE__*/ template(`<optgroup label=AM>`);
 	var _tmpl$2$14 = /*#__PURE__*/ template(`<optgroup label=PM>`);
 	var _tmpl$3$13 = /*#__PURE__*/ template(`<select class="w-full rounded-lg border border-slate-300 p-2.5 text-base transition-colors focus:border-indigo-600 focus:outline-none"><option value>— Not set —`);
@@ -2173,8 +2184,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/admin/bulk-edit-modal.tsx
+	// src/admin/bulk-edit-modal.tsx
 	var _tmpl$$17 = /*#__PURE__*/ template(`<button type=button class="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"><span class="flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border text-[10px] leading-none">`);
 	var _tmpl$2$13 = /*#__PURE__*/ template(`<button type=button class="ml-4 cursor-pointer text-2xl leading-none text-slate-400 hover:text-slate-600"aria-label=Close>×`);
 	var _tmpl$3$12 = /*#__PURE__*/ template(`<div class="flex flex-col gap-2"><span><strong>Recommended:</strong> download a backup before making bulk changes, in case you want to undo.</span><div class="flex justify-end">`);
@@ -2602,8 +2612,8 @@
 						icon: true,
 						"class": "mb-4",
 						get children() {
-							var _el$20 = _tmpl$3$12(), _el$22 = _el$20.firstChild.nextSibling;
-							insert(_el$22, createComponent(Button, {
+							var _el$20 = _tmpl$3$12();
+							insert(_el$20.firstChild.nextSibling, createComponent(Button, {
 								type: "button",
 								variant: "secondary",
 								size: "sm",
@@ -3221,8 +3231,7 @@
 		})();
 	};
 	delegateEvents(["click", "input"]);
-	//#endregion
-	//#region src/utils/date.ts
+	// src/utils/date.ts
 	/**
 	* Gets the local date string in YYYY-MM-DD format
 	* Uses Intl.DateTimeFormat for proper timezone and DST handling
@@ -3313,8 +3322,7 @@
 		const formatter = new Intl.DateTimeFormat("en-US", { day: "numeric" });
 		return parseInt(formatter.format(date), 10);
 	};
-	//#endregion
-	//#region src/admin/chore-history-modal.tsx
+	// src/admin/chore-history-modal.tsx
 	var _tmpl$$16 = /*#__PURE__*/ template(`<div class="mb-5 rounded-md border border-amber-200 bg-amber-50 p-4"><div class=flex><div class=shrink-0><svg class="size-5 text-amber-400"viewBox="0 0 20 20"fill=currentColor aria-hidden=true><path fill-rule=evenodd d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"clip-rule=evenodd></path></svg></div><div class=ml-3><p class="text-sm font-medium text-amber-800">History tracking is currently disabled</p><p class="mt-1 text-sm text-amber-700">No new completion entries will be recorded until history is re-enabled in settings.`);
 	var _tmpl$2$12 = /*#__PURE__*/ template(`<div class="py-4 text-center text-slate-500">Loading history...`);
 	var _tmpl$3$11 = /*#__PURE__*/ template(`<div class=overflow-x-auto><table class="w-full border-collapse border border-slate-200"data-testid=history-table><thead><tr><th class="border border-slate-200 p-2.5 text-left text-base font-medium whitespace-nowrap text-slate-900">Chore</th></tr></thead><tbody>`);
@@ -3396,8 +3404,8 @@
 							return getDays();
 						},
 						children: (day) => (() => {
-							var _el$14 = _tmpl$5$6(), _el$15 = _el$14.firstChild;
-							insert(_el$15, () => day.display);
+							var _el$14 = _tmpl$5$6();
+							insert(_el$14.firstChild, () => day.display);
 							return _el$14;
 						})()
 					}), null);
@@ -3530,8 +3538,7 @@
 		})();
 	};
 	delegateEvents(["click"]);
-	//#endregion
-	//#region src/admin/copy-chores-modal.tsx
+	// src/admin/copy-chores-modal.tsx
 	var _tmpl$$15 = /*#__PURE__*/ template(`<div class="my-2.5 text-slate-500 italic"data-testid=empty-message><p data-testid=empty-message-text>No other people available to copy chores to.`);
 	var _tmpl$2$11 = /*#__PURE__*/ template(`<form><div class=mb-5><div class="mb-3 block font-medium text-slate-900">Select Person to Copy To</div><select id=toPerson required class="mb-2 w-full rounded-lg border border-slate-300 p-2.5 text-base transition-colors focus:border-indigo-600 focus:outline-none"><option value>-- Select a person --</option></select></div><div class=mb-5><div class="mb-3 block font-medium text-slate-900">Select Chores to Copy</div><div class="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3"data-testid=checkbox-list></div></div><div class="mt-6 flex justify-end gap-2.5">`);
 	var _tmpl$3$10 = /*#__PURE__*/ template(`<div class="fixed inset-0 z-1000 flex items-center justify-center bg-black/50"><div class="max-h-[90vh] w-[90%] max-w-[500px] scale-95 overflow-y-auto rounded-xl bg-white p-8 shadow-2xl transition-transform duration-200"><div class="mb-5 flex items-center justify-between"><h3 class="text-2xl text-indigo-600"data-testid=modal-title>Copy Chores</h3><button type=button class="ml-4 cursor-pointer text-2xl leading-none text-slate-400 hover:text-slate-600"aria-label=Close>×</button></div><div class="mb-5 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-base"data-testid=copy-from-display><span class="inline-block size-6 rounded-full border-2 border-black/10 align-middle"data-testid=person-color-badge></span><strong>From:</strong> `);
@@ -3704,8 +3711,7 @@
 		})();
 	};
 	delegateEvents(["click", "input"]);
-	//#endregion
-	//#region src/admin/schedule-days-summary.tsx
+	// src/admin/schedule-days-summary.tsx
 	var _tmpl$$14 = /*#__PURE__*/ template(`<p class="mt-1.25 flex items-center gap-1.5 text-sm"data-testid=schedule-days-summary><svg viewBox="0 0 20 20"fill=none stroke=currentColor stroke-width=1.7 class="size-4 shrink-0"aria-hidden=true><rect x=2.5 y=4 width=15 height=13 rx=2></rect><path d="M6 2.5v3M14 2.5v3M2.5 8h15"></path></svg><span><strong></strong> `);
 	var _tmpl$2$10 = /*#__PURE__*/ template(`<svg><path d="m6.5 12 2 2 4.5-4.5"></svg>`, false, true, false);
 	var _tmpl$3$9 = /*#__PURE__*/ template(`<svg><path d="M6.5 12h7"></svg>`, false, true, false);
@@ -3741,8 +3747,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/admin/person-card.tsx
+	// src/admin/person-card.tsx
 	var _tmpl$$13 = /*#__PURE__*/ template(`<div class="grid gap-2.5">`);
 	var _tmpl$2$9 = /*#__PURE__*/ template(`<div class="mt-4 border-t border-slate-200 pt-4"><div class="mb-4 flex items-center justify-between"><h4 class="m-0 text-lg text-indigo-600">'s Personal Chores</h4><div class="flex gap-2">`);
 	var _tmpl$3$8 = /*#__PURE__*/ template(`<div class="rounded-lg border border-slate-200 bg-slate-50 p-5 transition-all hover:border-indigo-600 hover:shadow-md"data-testid=person-card><div class="flex items-start justify-between gap-4"><div class="flex items-start gap-3"><button type=button data-testid=expand-person-chores class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-indigo-600 shadow-sm transition-all hover:border-indigo-600 hover:bg-indigo-50 hover:shadow-md"><svg xmlns=http://www.w3.org/2000/svg width=20 height=20 viewBox="0 0 20 20"fill=none stroke=currentColor stroke-width=2.5 stroke-linecap=round stroke-linejoin=round class="transition-transform duration-200"aria-hidden=true><path d="M5 8l5 5 5-5"></path></svg></button><div><h3 class="mb-1 text-xl text-slate-900"> <span class="inline-block size-6 rounded-full border-2 border-black/10 align-middle"></span></h3><p class="text-sm font-medium text-slate-500"></p></div></div><div class="flex gap-2.5">`);
@@ -3904,8 +3909,7 @@
 		})();
 	};
 	delegateEvents(["click"]);
-	//#endregion
-	//#region src/admin/people-tab.tsx
+	// src/admin/people-tab.tsx
 	var _tmpl$$12 = /*#__PURE__*/ template(`<section data-testid=people-section><div class="mb-5 flex items-center justify-between"><h2 class="m-0 border-b-2 border-indigo-600 pb-2.5 text-2xl text-indigo-600">People</h2><div class="flex items-center gap-2"></div></div><div class="mt-5 grid gap-4">`);
 	/** Tab showing all people as accordion cards */
 	var PeopleTab = (props) => {
@@ -3984,8 +3988,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/admin/person-modal.tsx
+	// src/admin/person-modal.tsx
 	var _tmpl$$11 = /*#__PURE__*/ template(`<div class="fixed inset-0 z-1000 flex items-center justify-center bg-black/50"><div class="max-h-[90vh] w-[90%] max-w-[500px] scale-95 overflow-y-auto rounded-xl bg-white p-8 shadow-2xl transition-transform duration-200"><div class="mb-5 flex items-center justify-between"><h3 class="text-2xl text-indigo-600"data-testid=modal-title></h3><button type=button class="ml-4 cursor-pointer text-2xl leading-none text-slate-400 hover:text-slate-600"aria-label=Close>×</button></div><form><div class=mb-5><label for=personName class="mb-3 block font-medium text-slate-900">Name</label><input type=text id=personName required class="mb-2 w-full rounded-lg border border-slate-300 p-2.5 text-base transition-colors focus:border-indigo-600 focus:outline-none"></div><div class=mb-5><label for=personColor class="mb-3 block font-medium text-slate-900">Text Color</label><div class="flex items-center gap-2.5"><input type=color id=personColor required class="h-10 w-15 cursor-pointer rounded-lg border border-slate-300"></div></div><div class="mt-6 flex justify-end gap-2.5">`);
 	var PersonModal = (props) => {
 		const { loadData, pinRequired, cachedPin, setCachedPin } = useAdminContext();
@@ -4072,8 +4075,7 @@
 		})();
 	};
 	delegateEvents(["click", "input"]);
-	//#endregion
-	//#region src/admin/display-options-section.tsx
+	// src/admin/display-options-section.tsx
 	var _tmpl$$10 = /*#__PURE__*/ template(`<span class="text-xs text-indigo-600">Customized`);
 	var _tmpl$2$8 = /*#__PURE__*/ template(`<strong>Note:`);
 	var _tmpl$3$7 = /*#__PURE__*/ template(`<strong>caught up`);
@@ -4306,8 +4308,7 @@
 		})();
 	};
 	delegateEvents(["input"]);
-	//#endregion
-	//#region src/admin/personal-chore-modal.tsx
+	// src/admin/personal-chore-modal.tsx
 	var _tmpl$$9 = /*#__PURE__*/ template(`<div class="fixed inset-0 z-1000 flex items-center justify-center bg-black/50"><div class="max-h-[90vh] w-[90%] max-w-[500px] scale-95 overflow-y-auto rounded-xl bg-white p-8 shadow-2xl transition-transform duration-200"><div class="mb-5 flex items-center justify-between"><h3 class="text-2xl text-indigo-600">Error</h3><button type=button class="ml-4 cursor-pointer text-2xl leading-none text-slate-400 hover:text-slate-600"aria-label=Close>×</button></div><p>Person not found. Please refresh the page.`);
 	var _tmpl$2$7 = /*#__PURE__*/ template(`<div class="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">`);
 	var _tmpl$3$6 = /*#__PURE__*/ template(`<div class="fixed inset-0 z-1000 flex items-center justify-center bg-black/50"data-testid=modal><div class="max-h-[90vh] w-[90%] max-w-[500px] scale-95 overflow-y-auto rounded-xl bg-white p-8 shadow-2xl transition-transform duration-200"data-testid=modal-content><div class="mb-5 flex items-center justify-between"><h3 class="text-2xl text-indigo-600"data-testid=modal-title></h3><button type=button class="ml-4 cursor-pointer text-2xl leading-none text-slate-400 hover:text-slate-600"aria-label=Close>×</button></div><div class="mb-5 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-base"data-testid=assigned-person-display><span class="inline-block size-6 rounded-full border-2 border-black/10 align-middle"data-testid=person-color-badge></span><strong>Assigned to:</strong> </div><form><div class=mb-5><label for=choreName class="mb-3 block font-medium text-slate-900">Chore Name</label><input type=text id=choreName required class="mb-2 w-full rounded-lg border border-slate-300 p-2.5 text-base transition-colors focus:border-indigo-600 focus:outline-none"></div><div class=mb-5><div class="mb-3 flex items-center"><label for=startTime class="block font-medium text-slate-900">Start Time (optional)</label></div></div><div class=mb-5><div class="mb-3 flex items-center"><label for=deadline class="block font-medium text-slate-900">Deadline (optional)</label></div></div><div class="mt-6 flex justify-end gap-2.5">`);
@@ -4500,8 +4501,7 @@
 		});
 	};
 	delegateEvents(["click", "input"]);
-	//#endregion
-	//#region src/admin/pin-prompt-modal.tsx
+	// src/admin/pin-prompt-modal.tsx
 	var _tmpl$$8 = /*#__PURE__*/ template(`<button type=button class="cursor-help text-sm text-indigo-600 underline">Forgot PIN?`);
 	var _tmpl$2$6 = /*#__PURE__*/ template(`<div class="fixed inset-0 z-1000 flex items-center justify-center bg-black/50"><div class="w-[90%] max-w-[400px] scale-95 overflow-y-auto rounded-xl bg-white p-8 shadow-2xl transition-transform duration-200"><div class="mb-2 flex items-center justify-between"><h3 class="text-xl text-indigo-600"data-testid=modal-title></h3><button type=button class="ml-4 cursor-pointer text-2xl leading-none text-slate-400 hover:text-slate-600"aria-label=Close>×</button></div><p class="mb-5 text-sm text-slate-600"data-testid=modal-message></p><form><div class=mb-5><label for=pinPromptInput class="mb-2 block font-medium text-amber-900">PIN</label><div class="flex gap-2"><input id=pinPromptInput placeholder="Enter PIN"required autofocus class="flex-1 rounded-lg border border-amber-300 p-2.5 text-base transition-colors focus:border-amber-600 focus:outline-none"><button type=button class="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-amber-800 transition-colors hover:bg-amber-100"></button></div></div><label class="mb-5 flex cursor-pointer items-center gap-2"><input type=checkbox class="size-4.5 cursor-pointer"data-testid=remember-pin-checkbox>Remember PIN for 10 minutes</label><div class=mb-5></div><div class="flex justify-end gap-2.5">`);
 	var PinPromptModal = (props) => {
@@ -4560,8 +4560,7 @@
 		})();
 	};
 	delegateEvents(["click", "input"]);
-	//#endregion
-	//#region src/admin/reset-caught-up-modal.tsx
+	// src/admin/reset-caught-up-modal.tsx
 	var _tmpl$$7 = /*#__PURE__*/ template(`<strong>Note:`);
 	var _tmpl$2$5 = /*#__PURE__*/ template(`<strong>caught up`);
 	var _tmpl$3$5 = /*#__PURE__*/ template(`<br>`);
@@ -4681,8 +4680,7 @@
 		})();
 	};
 	delegateEvents(["click"]);
-	//#endregion
-	//#region src/admin/rotating-chore-modal.tsx
+	// src/admin/rotating-chore-modal.tsx
 	var _tmpl$$6 = /*#__PURE__*/ template(`<svg width=12 height=18 viewBox="0 0 12 18"class=text-slate-400><title>Drag handle</title><circle cx=3 cy=3 r=1.5 fill=currentColor></circle><circle cx=9 cy=3 r=1.5 fill=currentColor></circle><circle cx=3 cy=9 r=1.5 fill=currentColor></circle><circle cx=9 cy=9 r=1.5 fill=currentColor></circle><circle cx=3 cy=15 r=1.5 fill=currentColor></circle><circle cx=9 cy=15 r=1.5 fill=currentColor>`);
 	var _tmpl$2$4 = /*#__PURE__*/ template(`<li class="list-none p-4 text-center text-sm text-slate-400 italic">All people in rotation`);
 	var _tmpl$3$4 = /*#__PURE__*/ template(`<li class="list-none p-4 text-center text-sm text-slate-400 italic"data-testid=empty-rotation-message>Drag people here`);
@@ -5007,8 +5005,7 @@
 		})();
 	};
 	delegateEvents(["click", "input"]);
-	//#endregion
-	//#region src/admin/rotating-chore.tsx
+	// src/admin/rotating-chore.tsx
 	var _tmpl$$5 = /*#__PURE__*/ template(`<span class=mx-1>|`);
 	var _tmpl$2$3 = /*#__PURE__*/ template(`<p class="mt-1.25 text-sm text-indigo-600">`);
 	var _tmpl$3$3 = /*#__PURE__*/ template(`<div class="rounded-lg border border-slate-200 bg-slate-50 p-5 transition-all hover:border-indigo-600 hover:shadow-md"><div class=flex-1><h3 class="mb-1.5 text-xl text-slate-900"> <span class="ml-2 inline-block rounded bg-indigo-100 px-2 py-1 text-xs font-medium text-indigo-700">Rotating</span></h3><p class="text-sm text-slate-500">Current: </p><p class="text-sm text-slate-500">Rotation: </p></div><div class="flex gap-2.5">`);
@@ -5091,8 +5088,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/admin/rotating-chores-tab.tsx
+	// src/admin/rotating-chores-tab.tsx
 	var _tmpl$$4 = /*#__PURE__*/ template(`<section data-testid=rotating-chores-section><div class="mb-5 flex items-center justify-between"><h2 class="m-0 border-b-2 border-indigo-600 pb-2.5 text-2xl text-indigo-600">Rotating Chores</h2><div class="flex items-center gap-2"></div></div><div class="mt-5 grid gap-4">`);
 	/** Tab showing all rotating chores */
 	var RotatingChoresTab = (props) => {
@@ -5144,8 +5140,7 @@
 			}
 		});
 	};
-	//#endregion
-	//#region src/admin/settings-modal.tsx
+	// src/admin/settings-modal.tsx
 	var _tmpl$$3 = /*#__PURE__*/ template(`<div class="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><strong>Note:</strong> This PIN is a basic deterrent only. It is stored in plain text in the module's data file. It is <strong>not</strong> intended for high-security environments. Do not expose the admin panel outside your local network. See the module README for more details.`);
 	var _tmpl$2$2 = /*#__PURE__*/ template(`<div class=mb-3><label for=currentPin class="mb-2 block font-medium text-amber-900">Current PIN <span class=text-amber-700>*</span></label><div class="flex gap-2"><input id=currentPin placeholder="Enter current PIN to save changes"required class="flex-1 rounded-lg border border-amber-300 p-2.5 text-base transition-colors focus:border-amber-600 focus:outline-none"><button type=button class="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-amber-800 transition-colors hover:bg-amber-100">`);
 	var _tmpl$3$2 = /*#__PURE__*/ template(`<label class="mb-3 flex cursor-pointer items-center gap-2"><input type=checkbox class="size-4.5 cursor-pointer">Change PIN`);
@@ -5333,8 +5328,7 @@
 		})();
 	};
 	delegateEvents(["click", "input"]);
-	//#endregion
-	//#region src/admin/system-actions-tab.tsx
+	// src/admin/system-actions-tab.tsx
 	var _tmpl$$2 = /*#__PURE__*/ template(`<section data-testid=system-actions-section><div class=mb-5><h2 class="m-0 border-b-2 border-amber-500 pb-2.5 text-2xl text-amber-600">System Actions</h2><p class="mt-3 text-sm text-slate-500">Coming back from vacation? Just set up the mirror after it hasn't been used in a while? These tools help you quickly reset or resync the chore state so everything reflects reality again.</p></div><div class="flex flex-wrap gap-3">`);
 	/** Tab showing system-level actions for the chore module */
 	var SystemActionsTab = (props) => {
@@ -5361,8 +5355,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/admin/main-page.tsx
+	// src/admin/main-page.tsx
 	var _tmpl$$1 = /*#__PURE__*/ template(`<header class="flex flex-wrap items-center justify-between gap-4 bg-slate-100 p-8 text-slate-900"><h1 class="text-3xl font-semibold">Family Chores Admin</h1><div class="flex gap-2.5"><label for=restoreFile class="cursor-pointer rounded-lg border-none bg-gray-600 px-5 py-2.5 text-sm font-medium text-white transition-all hover:-translate-y-0.5 hover:bg-gray-700 hover:shadow-md">Restore Backup</label><input type=file id=restoreFile accept=.json hidden>`);
 	var _tmpl$2$1 = /*#__PURE__*/ template(`<main class=p-8><nav class="mb-8 border-b border-slate-200"><ul class="flex gap-1">`);
 	var _tmpl$3$1 = /*#__PURE__*/ template(`<li><button type=button class="cursor-pointer border-b-2 px-4 py-2 text-sm font-medium transition-all hover:text-indigo-600">`);
@@ -5595,8 +5588,8 @@
 				return _el$;
 			})(),
 			(() => {
-				var _el$6 = _tmpl$2$1(), _el$8 = _el$6.firstChild.firstChild;
-				insert(_el$8, createComponent(For, {
+				var _el$6 = _tmpl$2$1();
+				insert(_el$6.firstChild.firstChild, createComponent(For, {
 					each: tabs,
 					children: (tab) => (() => {
 						var _el$9 = _tmpl$3$1(), _el$0 = _el$9.firstChild;
@@ -5806,8 +5799,7 @@
 		];
 	};
 	delegateEvents(["input", "click"]);
-	//#endregion
-	//#region src/admin/admin.tsx
+	// src/admin/admin.tsx
 	var _tmpl$ = /*#__PURE__*/ template(`<header class="flex flex-wrap items-center justify-between gap-4 bg-slate-100 p-8 text-slate-900"><h1 class="text-3xl font-semibold">Family Chores Admin`);
 	var _tmpl$2 = /*#__PURE__*/ template(`<p class="text-sm font-medium text-slate-600 italic">Retrying... (attempt <!>)`);
 	var _tmpl$3 = /*#__PURE__*/ template(`<div class="animate-loading-pulse bg-[radial-gradient(circle,#2563eb,#ffffff)] bg-size-[200%_200%] bg-center px-8 py-16 text-center text-slate-500"><div class="inline-block rounded-xl bg-white/30 p-8 shadow-md"><p class="mb-2.5 text-xl font-semibold text-slate-900">MagicMirror² is starting up, please wait...`);
@@ -5903,10 +5895,8 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/admin/app.tsx
+	// src/admin/app.tsx
 	var appElement = document.getElementById("app");
 	if (appElement) render(() => createComponent(Admin, {}), appElement);
 	else console.error("Failed to find #app element");
-	//#endregion
 })();

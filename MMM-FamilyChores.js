@@ -2,7 +2,7 @@
 (function(factory) {
 	typeof define === "function" && define.amd ? define([], factory) : factory();
 })(function() {
-	//#region node_modules/.pnpm/solid-js@1.9.15/node_modules/solid-js/dist/solid.js
+	// node_modules/.pnpm/solid-js@1.9.21/node_modules/solid-js/dist/solid.js
 	var sharedConfig = {
 		context: void 0,
 		registry: void 0,
@@ -57,7 +57,7 @@
 			cleanups: null,
 			context: current ? current.context : null,
 			owner: current
-		}, updateFn = unowned ? fn : () => fn(() => untrack(() => cleanNode(root)));
+		}, updateFn = unowned ? fn : () => fn(createDisposer(root));
 		Owner = root;
 		Listener = null;
 		try {
@@ -66,6 +66,9 @@
 			Listener = listener;
 			Owner = owner;
 		}
+	}
+	function createDisposer(root) {
+		return () => untrack(() => cleanNode(root));
 	}
 	function createSignal(value, options) {
 		options = options ? Object.assign({}, signalOptions, options) : signalOptions;
@@ -154,6 +157,14 @@
 	}
 	var [transPending, setTransPending] = /*@__PURE__*/ createSignal(false);
 	var SuspenseContext;
+	function repairObserverSlots(source) {
+		source.observerSlots = source.observers.map((observer, slot) => {
+			const sources = observer.sources;
+			if (!sources) return -1;
+			for (let i = sources.length - 1; i >= 0; i--) if (sources[i] === source && observer.sourceSlots && observer.sourceSlots[i] === slot) return i;
+			return sources.lastIndexOf(source);
+		});
+	}
 	function readSignal() {
 		const runningTransition = Transition && Transition.running;
 		if (this.sources && (runningTransition ? this.tState : this.state)) {
@@ -170,16 +181,21 @@
 			if (!observers || observers[observers.length - 1] !== Listener) {
 				const sSlot = observers ? observers.length : 0;
 				if (!Listener.sources) {
-					Listener.sources = [this];
-					Listener.sourceSlots = [sSlot];
+					const sources = [this];
+					const sourceSlots = [sSlot];
+					Listener.sources = sources;
+					Listener.sourceSlots = sourceSlots;
 				} else {
 					Listener.sources.push(this);
 					Listener.sourceSlots.push(sSlot);
 				}
 				if (!observers) {
-					this.observers = [Listener];
-					this.observerSlots = [Listener.sources.length - 1];
+					const newObservers = [Listener];
+					const newObserverSlots = [Listener.sources.length - 1];
+					this.observers = newObservers;
+					this.observerSlots = newObserverSlots;
 				} else {
+					if (!this.observerSlots || this.observerSlots.length !== observers.length) repairObserverSlots(this);
 					observers.push(Listener);
 					this.observerSlots.push(Listener.sources.length - 1);
 				}
@@ -222,7 +238,7 @@
 	}
 	function updateComputation(node) {
 		if (!node.fn) return;
-		cleanNode(node);
+		cleanNode(node, true);
 		const time = ExecCount;
 		runComputation(node, Transition && Transition.running && Transition.sources.has(node) ? node.tValue : node.value, time);
 		if (Transition && !Transition.running && Transition.sources.has(node)) queueMicrotask(() => {
@@ -244,11 +260,11 @@
 			if (node.pure) {
 				if (Transition && Transition.running) {
 					node.tState = STALE;
-					node.tOwned && node.tOwned.forEach(cleanNode);
+					node.tOwned && node.tOwned.forEach((n) => cleanNode(n));
 					node.tOwned = void 0;
 				} else {
 					node.state = STALE;
-					node.owned && node.owned.forEach(cleanNode);
+					node.owned && node.owned.forEach((n) => cleanNode(n));
 					node.owned = null;
 				}
 			}
@@ -453,11 +469,18 @@
 			}
 		}
 	}
-	function cleanNode(node) {
+	function releaseTransitionSource(node) {
+		if (Transition && Transition.sources.has(node)) {
+			Transition.sources.delete(node);
+			delete node.tValue;
+		}
+	}
+	function cleanNode(node, recompute) {
 		let i;
 		if (node.sources) while (node.sources.length) {
 			const source = node.sources.pop(), index = node.sourceSlots.pop(), obs = source.observers;
 			if (obs && obs.length) {
+				if (!source.observerSlots || source.observerSlots.length !== obs.length) repairObserverSlots(source);
 				const n = obs.pop(), s = source.observerSlots.pop();
 				if (index < obs.length) {
 					n.sourceSlots[s] = index;
@@ -465,6 +488,7 @@
 					source.observerSlots[index] = s;
 				}
 			}
+			if (!recompute && (!obs || !obs.length) && Transition) releaseTransitionSource(source);
 		}
 		if (node.tOwned) {
 			for (i = node.tOwned.length - 1; i >= 0; i--) cleanNode(node.tOwned[i]);
@@ -475,6 +499,7 @@
 			for (i = node.owned.length - 1; i >= 0; i--) cleanNode(node.owned[i]);
 			node.owned = null;
 		}
+		if (!recompute) releaseTransitionSource(node);
 		if (node.cleanups) {
 			for (i = node.cleanups.length - 1; i >= 0; i--) node.cleanups[i]();
 			node.cleanups = null;
@@ -486,6 +511,7 @@
 		if (!top) {
 			node.tState = 0;
 			Transition.disposed.add(node);
+			releaseTransitionSource(node);
 		}
 		if (node.owned) for (let i = 0; i < node.owned.length; i++) reset(node.owned[i]);
 	}
@@ -635,8 +661,7 @@
 			return props.fallback;
 		}, void 0, void 0);
 	}
-	//#endregion
-	//#region node_modules/.pnpm/solid-js@1.9.15/node_modules/solid-js/web/dist/web.js
+	// node_modules/.pnpm/solid-js@1.9.21/node_modules/solid-js/web/dist/web.js
 	var memo = (fn) => createMemo(() => fn());
 	function reconcileArrays(parentNode, a, b) {
 		let bLength = b.length, aEnd = a.length, bEnd = bLength, aStart = 0, bStart = 0, after = a[aEnd - 1].nextSibling, map = null;
@@ -689,18 +714,19 @@
 		let disposer;
 		createRoot((dispose) => {
 			disposer = dispose;
-			element === document ? code() : insert(element, code(), element.firstChild ? null : void 0, init);
+			element === document ? code() : insert(element, code(), !init && element.firstChild ? null : void 0, init);
 		}, options.owner);
 		return () => {
 			disposer();
 			element.textContent = "";
 		};
 	}
+	var policy;
 	function template(html, isImportNode, isSVG, isMathML) {
 		let node;
 		const create = () => {
 			const t = isMathML ? document.createElementNS("http://www.w3.org/1998/Math/MathML", "template") : document.createElement("template");
-			t.innerHTML = html;
+			t.innerHTML = policy ? policy.createHTML(html) : html;
 			return isSVG ? t.content.firstChild.firstChild : isMathML ? t.firstChild : t.content.firstChild;
 		};
 		const fn = isImportNode ? () => untrack(() => document.importNode(node || (node = create()), true)) : () => (node || (node = create())).cloneNode(true);
@@ -847,8 +873,7 @@
 		} else parent.insertBefore(node, marker);
 		return [node];
 	}
-	//#endregion
-	//#region node_modules/.pnpm/solid-js@1.9.15/node_modules/solid-js/store/dist/store.js
+	// node_modules/.pnpm/solid-js@1.9.21/node_modules/solid-js/store/dist/store.js
 	var $RAW = Symbol("store-raw");
 	var $NODE = Symbol("store-node");
 	var $HAS = Symbol("store-has");
@@ -1046,13 +1071,12 @@
 	function createStore(...[store, options]) {
 		const unwrappedStore = unwrap(store || {});
 		const isArray = Array.isArray(unwrappedStore);
-		const wrappedStore = wrap$1(unwrappedStore);
 		function setStore(...args) {
 			batch(() => {
 				isArray && args.length === 1 ? updateArray(unwrappedStore, args[0]) : updatePath(unwrappedStore, args);
 			});
 		}
-		return [wrappedStore, setStore];
+		return [wrap$1(unwrappedStore), setStore];
 	}
 	var $ROOT = Symbol("store-root");
 	function isUnsafeKey(property) {
@@ -1079,7 +1103,7 @@
 						setProperty(previous, j, temp[j]);
 						applyState(target[j], previous, j, merge, key);
 					}
-					if (previous.length > target.length) setProperty(previous, "length", target.length);
+					if (previous.length !== target.length) setProperty(previous, "length", target.length);
 					return;
 				}
 				newIndicesNext = new Array(newEnd + 1);
@@ -1105,7 +1129,7 @@
 					applyState(target[j], previous, j, merge, key);
 				} else setProperty(previous, j, target[j]);
 			} else for (let i = 0, len = target.length; i < len; i++) applyState(target[i], previous, i, merge, key);
-			if (previous.length > target.length) setProperty(previous, "length", target.length);
+			if (previous.length !== target.length) setProperty(previous, "length", target.length);
 			return;
 		}
 		const targetKeys = Object.keys(target);
@@ -1124,8 +1148,7 @@
 			return res === void 0 ? state : res;
 		};
 	}
-	//#endregion
-	//#region src/constants/socket-notifications.ts
+	// src/constants/socket-notifications.ts
 	var SocketNotifications = {
 		CONFIG_REQUEST: "CONFIG_REQUEST",
 		CHORE_TOGGLE: "CHORE_TOGGLE",
@@ -1133,8 +1156,7 @@
 		CHORE_DATA: "CHORE_DATA",
 		CHORE_UPDATE_RESULT: "CHORE_UPDATE_RESULT"
 	};
-	//#endregion
-	//#region src/utils/date.ts
+	// src/utils/date.ts
 	/**
 	* Gets the local time string in HH:MM format
 	* Uses Intl.DateTimeFormat for proper timezone and DST handling
@@ -1173,8 +1195,7 @@
 	var getLocalDayName = (date = /* @__PURE__ */ new Date()) => {
 		return new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(date).toLowerCase();
 	};
-	//#endregion
-	//#region src/types/chore-types.ts
+	// src/types/chore-types.ts
 	var SkipDayVisibility = /* @__PURE__ */ function(SkipDayVisibility) {
 		SkipDayVisibility["HIDE"] = "hide";
 		SkipDayVisibility["SHOW_IF_OVERDUE"] = "show-if-overdue";
@@ -1217,8 +1238,7 @@
 		ChoreType["ROTATING"] = "rotating";
 		return ChoreType;
 	}({});
-	//#endregion
-	//#region src/utils/browser.ts
+	// src/utils/browser.ts
 	/**
 	* Detect whether the system locale prefers 12-hour or 24-hour time.
 	* Returns true if the system uses 12-hour format.
@@ -1241,8 +1261,7 @@
 		const ampm = hour < 12 ? "AM" : "PM";
 		return `${hour % 12 === 0 ? 12 : hour % 12}:${minuteStr} ${ampm}`;
 	};
-	//#endregion
-	//#region src/frontend/chore-filters.ts
+	// src/frontend/chore-filters.ts
 	/**
 	* Determine if a chore should be shown based on skip day and time-based visibility settings.
 	*
@@ -1370,8 +1389,7 @@
 			...config.summary
 		};
 	}
-	//#endregion
-	//#region src/frontend/chore-item.tsx
+	// src/frontend/chore-item.tsx
 	var _tmpl$$7 = /*#__PURE__*/ template(`<div data-testid=chore-item><label class=chore-label><div class=chore-checkbox><input type=checkbox data-testid=chore-checkbox></div><div class=chore-details><div class=chore-name></div><div class=chore-meta><span class=assigned-to>`);
 	var _tmpl$2$5 = /*#__PURE__*/ template(`<span class=deadline>`);
 	var ChoreItem = (props) => {
@@ -1429,8 +1447,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/frontend/later-chores-indicator.tsx
+	// src/frontend/later-chores-indicator.tsx
 	var _tmpl$$6 = /*#__PURE__*/ template(`<div class=later-chores-indicator data-testid=later-chores-indicator><span class=later-chores-icon>&#x23F0;</span><span class=later-chores-text> more <!> later`);
 	/**
 	* A non-interactive placeholder that tells the user there are more chores coming later today.
@@ -1444,8 +1461,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/frontend/personal-view.tsx
+	// src/frontend/personal-view.tsx
 	var _tmpl$$5 = /*#__PURE__*/ template(`<div class=chore-list>`);
 	var _tmpl$2$4 = /*#__PURE__*/ template(`<div class=chore-list><div class=earlier-chores-container><details class=earlier-chores><summary class=earlier-chores-summary><div class=earlier-chores-header><span class=earlier-chores-title>Earlier chores</span><span class=earlier-chores-count></span></div></summary><div class=earlier-chores-content>`);
 	var _tmpl$3$2 = /*#__PURE__*/ template(`<div class=chore-list><div class=empty-state>No chores match the current filter.`);
@@ -1558,8 +1574,7 @@
 			}
 		});
 	};
-	//#endregion
-	//#region src/frontend/incomplete-by-person.tsx
+	// src/frontend/incomplete-by-person.tsx
 	var _tmpl$$4 = /*#__PURE__*/ template(`<span class=later-count-note data-testid=later-count-note> +<!> later`);
 	var _tmpl$2$3 = /*#__PURE__*/ template(`<div class=incomplete-person-row><span class=person-name></span><span class=incomplete-count>`);
 	var IncompleteByPerson = (props) => {
@@ -1618,8 +1633,7 @@
 			})()
 		});
 	};
-	//#endregion
-	//#region src/frontend/overdue-by-person.tsx
+	// src/frontend/overdue-by-person.tsx
 	var _tmpl$$3 = /*#__PURE__*/ template(`<div class=overdue-person-group><div class=overdue-person-name></div><div class=overdue-chores-list>`);
 	var _tmpl$2$2 = /*#__PURE__*/ template(`<div class=overdue-chore-item data-testid=overdue-chore-item>`);
 	var _tmpl$3$1 = /*#__PURE__*/ template(`<div class=overdue-more>...<!> more`);
@@ -1681,8 +1695,7 @@
 			})()
 		});
 	};
-	//#endregion
-	//#region src/frontend/rotating-chore-inline.tsx
+	// src/frontend/rotating-chore-inline.tsx
 	var _tmpl$$2 = /*#__PURE__*/ template(`<div class=rotating-inline data-testid=rotating-inline><span class=chore-name></span><span class=person-name></span><input type=checkbox class=inline-checkbox data-testid=rotating-checkbox>`);
 	var RotatingChoreInline = (props) => {
 		const currentRotationPerson = () => {
@@ -1714,8 +1727,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/frontend/summary-view.tsx
+	// src/frontend/summary-view.tsx
 	var _tmpl$$1 = /*#__PURE__*/ template(`<div class="summary-section incomplete-section"><h3 class="section-title incomplete-title"></h3><div class=incomplete-list>`);
 	var _tmpl$2$1 = /*#__PURE__*/ template(`<div class="summary-section rotating-section"><h3 class="section-title rotating-title"></h3><div class=chore-list>`);
 	var _tmpl$3 = /*#__PURE__*/ template(`<div class="summary-section overdue-section"><h3 class="section-title overdue-title"></h3><div class=overdue-list>`);
@@ -1797,8 +1809,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/frontend/app.tsx
+	// src/frontend/app.tsx
 	var _tmpl$ = /*#__PURE__*/ template(`<div class=module-content>`);
 	var _tmpl$2 = /*#__PURE__*/ template(`<div class=loading>Loading...`);
 	var App = (props) => {
@@ -1854,8 +1865,7 @@
 			return _el$;
 		})();
 	};
-	//#endregion
-	//#region src/frontend/frontend.tsx
+	// src/frontend/frontend.tsx
 	Module.register("MMM-FamilyChores", {
 		name: "MMM-FamilyChores",
 		config: {
@@ -1972,5 +1982,4 @@
 			this.sendSocketNotification?.(SocketNotifications.CONFIG_REQUEST, this.config);
 		}
 	});
-	//#endregion
 });

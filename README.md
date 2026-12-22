@@ -78,24 +78,24 @@ No additional steps are needed - the bundled JavaScript files are included in th
 
 ### Basic Options
 
-| Option          | Type    | Default       | Description                                     |
-| --------------- | ------- | ------------- | ----------------------------------------------- |
-| `personFilter`  | string  | `null`        | Filter chores by person name (case-insensitive) |
-| `viewMode`      | string  | `'personal'`  | View mode: `'personal'` or `'summary'`          |
-| `summary`       | object  | see below     | Summary view configuration options              |
+| Option         | Type   | Default      | Description                                     |
+| -------------- | ------ | ------------ | ----------------------------------------------- |
+| `personFilter` | string | `null`       | Filter chores by person name (case-insensitive) |
+| `viewMode`     | string | `'personal'` | View mode: `'personal'` or `'summary'`          |
+| `summary`      | object | see below    | Summary view configuration options              |
 
 ### Summary View Configuration
 
 When `viewMode` is set to `'summary'`, you can control which sections are displayed using the `summary` configuration object:
 
-| Option            | Type    | Default                          | Description                               |
-| ----------------- | ------- | -------------------------------- | ----------------------------------------- |
-| `showIncomplete`  | boolean | `true`                           | Show incomplete chores section            |
-| `showRotating`    | boolean | `true`                           | Show current rotating assignments section |
-| `showOverdue`     | boolean | `true`                           | Show overdue chores section               |
-| `incompleteTitle` | string  | `'Incomplete Chores'`            | Custom title for incomplete section       |
-| `rotatingTitle`   | string  | `"Today's Rotation"`             | Custom title for rotating section         |
-| `overdueTitle`    | string  | `'Overdue'`                      | Custom title for overdue section          |
+| Option            | Type    | Default               | Description                               |
+| ----------------- | ------- | --------------------- | ----------------------------------------- |
+| `showIncomplete`  | boolean | `true`                | Show incomplete chores section            |
+| `showRotating`    | boolean | `true`                | Show current rotating assignments section |
+| `showOverdue`     | boolean | `true`                | Show overdue chores section               |
+| `incompleteTitle` | string  | `'Incomplete Chores'` | Custom title for incomplete section       |
+| `rotatingTitle`   | string  | `"Today's Rotation"`  | Custom title for rotating section         |
+| `overdueTitle`    | string  | `'Overdue'`           | Custom title for overdue section          |
 
 #### Summary View Example
 
@@ -579,6 +579,7 @@ Blank spots in the chore history grid can occur for several reasons:
 #### History disabled behavior
 
 When `historyEnabled` is `false`:
+
 - No new completion entries are recorded when chores are checked/unchecked
 - The midnight reset does not log incomplete chores
 - Existing history entries are preserved (not deleted) - the function returns early without modifying the `dailyCompletions` array
