@@ -9,9 +9,9 @@ To make changes:
   2. Run: pnpm build
   3. Commit the updated built files
 */
-/*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
+/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 @layer properties {
-  @supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+  @supports (((-webkit-hyphens: none)) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
     *, :before, :after, ::backdrop {
       --tw-translate-x: 0;
       --tw-translate-y: 0;
@@ -964,7 +964,7 @@ To make changes:
   }
 
   .rounded-full {
-    border-radius: 3.40282e38px;
+    border-radius: 2147483647px;
   }
 
   .rounded-lg {

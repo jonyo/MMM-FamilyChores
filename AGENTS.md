@@ -62,12 +62,14 @@ Always use `page.` locators from `vitest/browser` in this priority order:
 5. `page.getByText('...')` - For text content assertions
 
 **Avoid these patterns:**
+
 - `document.querySelector('#id')` or `document.querySelector('[data-testid="..."]')`
 - `document.querySelectorAll(...)` - use `page.getByTestId().elements()` instead
 - `screen.getByText()` or `screen.queryByText()` from `@solidjs/testing-library`
 - `fireEvent` - use `page.getByRole('button').click()` instead
 
 **Assertion Patterns:**
+
 - Use `await expect.element(locator).toBeVisible()` for visibility checks
 - **Avoid** `.toBeInTheDocument()` from `@solidjs/testing-library` - use `.toBeVisible()` with `page.` locators instead
 - Use `await expect.element(locator).toHaveTextContent('...')` for text content
@@ -76,6 +78,7 @@ Always use `page.` locators from `vitest/browser` in this priority order:
 - Use `expect(page.getByText('...').elements().length).toBe(0)` for "not exists" checks
 
 **Example:**
+
 ```typescript
 import { render } from '@solidjs/testing-library';
 import { page } from 'vitest/browser';
@@ -141,6 +144,7 @@ MMPM (MagicMirror Package Manager) detects updates by comparing the local HEAD c
 - Users blindly pull whatever is on your main branch
 
 **Implications:**
+
 - Be conservative about what you merge to main
 - Use feature branches and only merge when ready for users
 - Document breaking changes prominently in README/CHANGELOG
@@ -265,6 +269,7 @@ Note: These files are committed so that the module works out of the box without 
 **Component Pattern:**
 
 - Use the arrow function Component pattern for all SolidJS components:
+
   ```typescript
   export const MyComponent: Component<MyComponentProps> = (props) => {
     // component logic
